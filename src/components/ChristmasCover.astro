@@ -1,0 +1,124 @@
+---
+// Portada navideña de la galería de entrega (GAL-04)
+interface Props {
+  photos: { filename: string; url: string }[];
+}
+const { photos } = Astro.props;
+
+// El árbol lleva 6 polaroids: las primeras fotos en orden de subida,
+// repetidas si la galería tiene menos de 6
+const treePhotos = photos.length
+  ? Array.from({ length: 6 }, (_, i) => photos[i % photos.length])
+  : [];
+---
+<section class="xmas-cover">
+  <svg class="star" role="img" aria-label="Estrella de Navidad" viewBox="0 0 100 100">
+    <path d="M50 0 L56 44 L100 50 L56 56 L50 100 L44 56 L0 50 L44 44 Z" fill="currentColor" />
+  </svg>
+
+  <ul class="tree">
+    {treePhotos.map((p) => (
+      <li class="polaroid"><img src={p.url} alt={p.filename} /></li>
+    ))}
+  </ul>
+
+  <h1 class="title">¡Feliz Navidad!</h1>
+  <button class="cta" type="button">Mira tu galería aquí</button>
+  <p class="thanks">Gracias por confiar en Laura Rodríguez Fotografía</p>
+</section>
+
+<!-- Letra manuscrita solo para la portada (no se carga en el resto del sitio) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet" />
+
+<style>
+  .xmas-cover {
+    --red: #9b1d20;
+    --red-deep: #5e0f12;
+    --gold: #e0c27a;
+    --cream: #f7efe3;
+    /* Ancho del árbol: lo que permita el ancho y el alto de la pantalla */
+    --tree: min(86vw, 46svh, 520px);
+
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.4rem, 1.6svh, 1rem);
+    padding: 3svh 1rem;
+    box-sizing: border-box;
+    background: var(--red);
+    color: var(--cream);
+    text-align: center;
+    overflow: hidden;
+  }
+
+  .star {
+    width: calc(var(--tree) * 0.16);
+    color: var(--gold);
+    margin-bottom: calc(var(--tree) * -0.04);
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Árbol: 6 polaroids en filas de 1, 2 y 3 sobre una rejilla de 6 columnas */
+  .tree {
+    width: var(--tree);
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    row-gap: calc(var(--tree) * -0.02);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .polaroid {
+    background: #fff;
+    padding: 5% 5% 16%;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+  }
+  .polaroid img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  .polaroid:nth-child(1) { grid-column: 3 / 5; grid-row: 1; rotate: -4deg; }
+  .polaroid:nth-child(2) { grid-column: 2 / 4; grid-row: 2; rotate: 3deg; }
+  .polaroid:nth-child(3) { grid-column: 4 / 6; grid-row: 2; rotate: -2deg; }
+  .polaroid:nth-child(4) { grid-column: 1 / 3; grid-row: 3; rotate: -6deg; }
+  .polaroid:nth-child(5) { grid-column: 3 / 5; grid-row: 3; rotate: 4deg; z-index: 1; }
+  .polaroid:nth-child(6) { grid-column: 5 / 7; grid-row: 3; rotate: -3deg; }
+  /* Ligera superposición, como en la referencia */
+  .polaroid { margin: 0 -6%; }
+
+  .title {
+    margin: calc(var(--tree) * 0.04) 0 0;
+    font-family: "Great Vibes", cursive;
+    font-weight: 400;
+    font-size: calc(var(--tree) * 0.15);
+    line-height: 1.1;
+    color: var(--cream);
+  }
+
+  .cta {
+    padding: 0.7em 1.8em;
+    font-family: var(--font-display, serif);
+    font-size: clamp(0.95rem, 2.2svh, 1.15rem);
+    color: var(--cream);
+    background: var(--red-deep);
+    border: 1px solid rgba(224, 194, 122, 0.5);
+    border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+  }
+
+  .thanks {
+    margin: 0;
+    font-family: var(--font-display, serif);
+    font-size: clamp(0.8rem, 1.7svh, 0.95rem);
+    color: var(--cream);
+    opacity: 0.85;
+  }
+</style>
