@@ -1,0 +1,110 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { SITE } from "../data/site";
+import { downloadUrl, uploadUrl } from "./r2";
+
+// Código de acceso: 6 caracteres, mayúsculas y números sin los que se confunden (0/O, 1/I/L)
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+function generateCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
+}
+
+const galleryUrl = (id: string) => `${SITE.url}/entrega/${id}`;
+
+async function getOrCreateGallery(db: SupabaseClient, sessionId: string) {
+  const found = await db
+    .from("galleries")
+    .select("id, code")
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (found.error) throw found.error;
+  if (found.data) return found.data;
+
+  const created = await db
+    .from("galleries")
+    .insert({ session_id: sessionId, code: generateCode() })
+    .select("id, code")
+    .single();
+  if (created.error) throw created.error;
+  return created.data;
+}
+
+const LINK_SECONDS = 15 * 60;
+
+// Galería de una sesión, si ya existe (no la crea)
+export async function getGallery(db: SupabaseClient, sessionId: string) {
+  const { data, error } = await db
+    .from("galleries")
+    .select("id, code")
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (error) throw error;
+  return data && { id: data.id as string, code: data.code as string, url: galleryUrl(data.id) };
+}
+
+// Prepara la subida de fotos de una sesión: crea su galería la primera vez
+// y devuelve un enlace de subida directa a R2 por cada archivo.
+export async function startUpload(db: SupabaseClient, sessionId: string, filenames: string[]) {
+  const g = await getOrCreateGallery(db, sessionId);
+  const uploads = await Promise.all(
+    filenames.map(async (filename) => {
+      const ext = filename.split(".").pop()?.toLowerCase() || "jpg";
+      const key = `galleries/${g.id}/${crypto.randomUUID()}.${ext}`;
+      return { filename, key, uploadUrl: await uploadUrl(key, LINK_SECONDS) };
+    }),
+  );
+  return {
+    gallery: { id: g.id as string, code: g.code as string, url: galleryUrl(g.id) },
+    uploads,
+  };
+}
+
+// Registra una foto ya subida a R2 en la galería
+export async function registerPhoto(
+  db: SupabaseClient,
+  galleryId: string,
+  key: string,
+  filename: string,
+) {
+  const { error } = await db
+    .from("gallery_photos")
+    .insert({ gallery_id: galleryId, r2_key: key, filename });
+  if (error) throw error;
+}
+
+// Página pública: devuelve las fotos solo si el código coincide con el de la galería
+export async function openGallery(db: SupabaseClient, galleryId: string, code: string) {
+  const { data, error } = await db
+    .from("galleries")
+    .select("code, gallery_photos(filename, r2_key, created_at)")
+    .eq("id", galleryId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data || data.code !== code) return null;
+
+  const rows = [...data.gallery_photos].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const photos = await Promise.all(
+    rows.map(async (p) => ({
+      filename: p.filename as string,
+      url: await downloadUrl(p.r2_key, LINK_SECONDS),
+    })),
+  );
+  return { photos };
+}
+
+// Fotos de la galería de una sesión, con un enlace temporal para mostrarlas
+export async function listPhotos(db: SupabaseClient, sessionId: string) {
+  const { data, error } = await db
+    .from("gallery_photos")
+    .select("filename, r2_key, galleries!inner(session_id)")
+    .eq("galleries.session_id", sessionId)
+    .order("created_at");
+  if (error) throw error;
+  return Promise.all(
+    data.map(async (p) => ({
+      filename: p.filename as string,
+      url: await downloadUrl(p.r2_key, LINK_SECONDS),
+    })),
+  );
+}
