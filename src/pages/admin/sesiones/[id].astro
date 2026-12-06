@@ -19,6 +19,8 @@ const { data: session } = await supabase
 if (!session) return Astro.redirect('/admin/sesiones');
 
 const { data: clients } = await supabase.from('clients').select('id, name').order('name');
+// Por ahora solo las sesiones de Navidad tienen galería (según el tipo guardado)
+const isNavidad = session.type === 'Navidad';
 const gallery = await getGallery(supabase, id);
 const photos = gallery ? await listPhotos(supabase, id) : [];
 const shareText = gallery ? `Galería: ${gallery.url}\nCódigo: ${gallery.code}` : '';
@@ -69,6 +71,10 @@ if (Astro.request.method === 'POST') {
   <section class="gallery-admin" data-session={id}>
     <p class="eyebrow">Galería de entrega</p>
 
+    {!isNavidad ? (
+      <p class="empty">Las galerías de entrega solo están disponibles para sesiones de Navidad</p>
+    ) : (<>
+
     {gallery && (
       <div class="share">
         <textarea readonly rows="2">{shareText}</textarea>
@@ -91,6 +97,7 @@ if (Astro.request.method === 'POST') {
     ) : (
       <p class="empty">Aún no hay fotos en esta galería.</p>
     )}
+    </>)}
   </section>
 
   <div class="danger-zone">
@@ -115,7 +122,8 @@ if (Astro.request.method === 'POST') {
     (e.target as HTMLButtonElement).textContent = 'Copiado ✓';
   });
 
-  root.querySelector<HTMLInputElement>('[data-files]')!.addEventListener('change', async (e) => {
+  // Solo existe en sesiones de Navidad
+  root.querySelector<HTMLInputElement>('[data-files]')?.addEventListener('change', async (e) => {
     const files = [...((e.target as HTMLInputElement).files ?? [])];
     if (!files.length) return;
     let done = 0;

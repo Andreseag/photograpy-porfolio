@@ -13,6 +13,7 @@ export const SESSION_TYPES = [
   "Embarazo",
   "Niños",
   "Boda",
+  "Navidad",
   "Otro",
 ];
 
