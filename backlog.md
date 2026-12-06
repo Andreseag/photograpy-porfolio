@@ -27,6 +27,7 @@ Estado: aprobada (criterios y plan refinados con /story).
 ### GAL-04 · Portada navideña
 Como cliente, quiero ver una portada navideña con la estrella, mis fotos en polaroids formando un árbol, "¡Feliz Navidad!", el texto de agradecimiento y el botón "Mira tu galería aquí", para sentir que la entrega es especial.
 Requiere: GAL-03
+Estado: aprobada (criterios y plan refinados con /story). Letra manuscrita: Great Vibes.
 
 ### GAL-05 · Animación del árbol
 Como cliente, quiero que las fotos del árbol entren animadas desde los lados y desde abajo mientras la estrella se queda fija, para que la portada se sienta mágica.
@@ -63,3 +64,7 @@ Requiere: GAL-02
 ### GAL-13 · Versiones ligeras
 Como cliente, quiero que la cuadrícula cargue versiones ligeras de mis fotos y que las descargas sean en resolución original, para ver mi galería rápido sin perder calidad.
 Requiere: GAL-02
+
+### GAL-14 · Pantalla de código navideña
+Como cliente, quiero que la pantalla donde escribo mi código tenga estilo navideño, para que la entrega se sienta especial desde el primer momento.
+Requiere: GAL-04

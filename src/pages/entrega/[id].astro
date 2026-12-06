@@ -3,6 +3,7 @@ export const prerender = false;
 import Layout from '../../layouts/Layout.astro';
 import { supabaseAdmin } from '../../lib/supabase-admin';
 import { openGallery } from '../../lib/galleries';
+import ChristmasCover from '../../components/ChristmasCover.astro';
 
 // Galería privada del cliente: pide el código y, si es correcto, muestra las fotos.
 const id = String(Astro.params.id);
@@ -20,6 +21,7 @@ if (Astro.request.method === 'POST') {
 }
 ---
 <Layout title="Tu galería | Laura Rodríguez Fotografía" description="Galería privada de tu sesión.">
+  {photos && <ChristmasCover photos={photos} />}
   <main class="entrega">
     {photos ? (
       <section>
