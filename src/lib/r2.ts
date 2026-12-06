@@ -1,0 +1,24 @@
+import { AwsClient } from "aws4fetch";
+
+// Enlaces temporales (firmados) para el bucket privado de galerías en Cloudflare R2.
+// Solo servidor: usa las credenciales de R2.
+const env = import.meta.env;
+
+const aws = new AwsClient({
+  accessKeyId: env.R2_ACCESS_KEY_ID,
+  secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+  service: "s3",
+  region: "auto",
+});
+
+async function signedUrl(method: "PUT" | "GET", key: string, expiresSec: number) {
+  const url = new URL(
+    `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET}/${key}`,
+  );
+  url.searchParams.set("X-Amz-Expires", String(expiresSec));
+  const signed = await aws.sign(new Request(url, { method }), { aws: { signQuery: true } });
+  return signed.url;
+}
+
+export const uploadUrl = (key: string, expiresSec: number) => signedUrl("PUT", key, expiresSec);
+export const downloadUrl = (key: string, expiresSec: number) => signedUrl("GET", key, expiresSec);

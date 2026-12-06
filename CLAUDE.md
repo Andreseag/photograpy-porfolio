@@ -38,6 +38,7 @@ npm install
 npm run dev       # http://localhost:4321
 npm run build     # salida en dist/
 npm run preview
+npm test          # Vitest. Los tests de R2 usan el bucket real y se saltan si faltan credenciales
 ```
 
 ---
@@ -110,6 +111,41 @@ Inferido del código (no hay migraciones en el repo):
   - Responde 500 ante errores para que Cal.com reintente.
 - **Encuesta navideña**: `navidad.astro` muestra opciones de decoración y envía el voto a `PUBLIC_SHEETS_ENDPOINT`.
 
+## Funcionalidad en curso: galerías de entrega
+
+Galería privada con las fotos terminadas de una sesión, para el cliente de Laura.
+
+- Laura sube las fotos terminadas desde el admin, **en cualquier estado** de la sesión. Subirlas **no**
+  cambia el estado de la sesión (Laura lo cambia a mano).
+- Laura envía al cliente una **URL**; para ver la galería el cliente necesita el **código** asociado.
+- La plantilla de la galería depende del **tipo de sesión**. Por ahora solo existe la de **Navidad**
+  (nuevo tipo de sesión); los demás tipos **no tienen galería** todavía.
+- El cliente puede descargar **cada foto** y también **todas** con un botón.
+- Las galerías **caducan a los 30 días** (todas igual); después se muestra un mensaje de galería caducada.
+
+Plantilla Navidad:
+- Portada: fondo rojo, estrella dorada **estática** arriba, fotos de la galería (elegidas
+  automáticamente) en marcos polaroid formando un árbol, "¡Feliz Navidad!" en letra manuscrita,
+  botón "Mira tu galería aquí" y texto de agradecimiento (siempre el mismo).
+- Animación: las fotos entran desde los lados y desde abajo (nunca desde arriba); con el árbol armado,
+  "¡Feliz Navidad!" se escribe letra por letra y luego aparecen con transición el texto y el botón.
+- El botón desplaza hacia abajo a una **cuadrícula** con todas las fotos (sin carrusel/slides).
+
+Decisiones caras de cambiar (ya tomadas): acceso por URL + código; una plantilla por tipo de sesión;
+caducidad de 30 días.
+
+Stack (GAL-01): el del proyecto (Astro + Supabase + Vercel) + **Cloudflare R2** para las fotos.
+- Supabase guarda los datos (sesiones, galerías, códigos); R2 guarda solo los archivos de las fotos.
+- Bucket privado `laura-galerias`. Acceso solo con enlaces firmados temporales (`src/lib/r2.ts`:
+  `uploadUrl`, `downloadUrl`), generados en el servidor con `aws4fetch`.
+- Las fotos se suben **directo del navegador a R2** con un enlace firmado de subida: Vercel limita el
+  cuerpo de las peticiones a ~4,5 MB y una foto original pesa ~7–10 MB.
+- CORS del bucket (configurado en el panel de Cloudflare): orígenes `localhost:4321`, `localhost:4322`,
+  `laurarodriguezfotografia.com` y `www.`; métodos `PUT` y `GET`. Las previews de Vercel no están incluidas.
+- Costos (plan gratuito de R2, revisado el 2026-12-05): 10 GB-mes de almacenamiento, 1 M operaciones de
+  escritura y 10 M de lectura al mes, salida de datos gratis. Estimación de temporada alta: 10 sesiones ×
+  30 fotos originales ≈ 3 GB → **0 USD**. Por encima: 0,015 USD por GB-mes.
+
 ## Variables de entorno
 
 | Variable | Uso |
@@ -119,6 +155,7 @@ Inferido del código (no hay migraciones en el repo):
 | `SUPABASE_SERVICE_ROLE_KEY` | Solo servidor (webhook). Nunca exponer al cliente |
 | `CAL_WEBHOOK_SECRET` | Firma del webhook de Cal.com |
 | `PUBLIC_SHEETS_ENDPOINT` | Endpoint de Google Sheets para la encuesta navideña |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 (fotos de las galerías). Solo servidor |
 
 ---
 
@@ -142,4 +179,4 @@ Inferido del código (no hay migraciones en el repo):
 - `admin/login.astro` tiene `console.log` de depuración.
 - `site.ts` tiene teléfono/WhatsApp de ejemplo en `SITE` (`+57 300 000 0000`) distinto al real usado en
   `BOOKING_PLATFORMS` y `SOCIAL_LINKS`.
-- No hay tests ni migraciones SQL en el repo.
+- No hay migraciones SQL en el repo. Tests: solo los de integración de R2 (`src/lib/r2.test.ts`).
