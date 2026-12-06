@@ -1,0 +1,109 @@
+---
+export const prerender = false;
+import Layout from '../../layouts/Layout.astro';
+import { supabaseAdmin } from '../../lib/supabase-admin';
+import { openGallery } from '../../lib/galleries';
+
+// Galería privada del cliente: pide el código y, si es correcto, muestra las fotos.
+const id = String(Astro.params.id);
+let error = '';
+let photos: { filename: string; url: string }[] | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  // Los códigos solo tienen mayúsculas: "k7m4px" se acepta como "K7M4PX"
+  const code = String(form.get('code') ?? '').trim().toUpperCase();
+  // Un id mal formado hace fallar la consulta: se trata igual que un código incorrecto
+  const opened = await openGallery(supabaseAdmin, id, code).catch(() => null);
+  if (opened) photos = opened.photos;
+  else error = 'El código no es válido. Revisa el mensaje que te envió Laura.';
+}
+---
+<Layout title="Tu galería | Laura Rodríguez Fotografía" description="Galería privada de tu sesión.">
+  <main class="entrega">
+    {photos ? (
+      <section>
+        <p class="eyebrow">Tu galería</p>
+        <ul class="grid">
+          {photos.map((p) => (
+            <li><img src={p.url} alt={p.filename} loading="lazy" /></li>
+          ))}
+        </ul>
+      </section>
+    ) : (
+      <section class="access">
+        <p class="eyebrow">Galería privada</p>
+        <h1>Laura Rodríguez <em>Fotografía</em></h1>
+        <form method="POST">
+          <label>
+            <span>Código de acceso</span>
+            <input name="code" required autocomplete="off" autocapitalize="characters" maxlength="6" />
+          </label>
+          {error && <p class="error" role="alert">{error}</p>}
+          <button type="submit">Ver mis fotos</button>
+        </form>
+      </section>
+    )}
+  </main>
+</Layout>
+
+<style>
+  .entrega {
+    min-height: 100vh;
+    padding: 4rem 1.5rem;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: var(--font-body);
+  }
+  .eyebrow {
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--stone);
+    text-align: center;
+  }
+  .access {
+    max-width: 380px;
+    margin: 10vh auto 0;
+    text-align: center;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: 2.2rem;
+    margin: 0.5rem 0 2rem;
+  }
+  form { display: grid; gap: 1rem; text-align: left; }
+  label span { display: block; font-size: 0.8rem; color: var(--ink-soft); margin-bottom: 0.4rem; }
+  input {
+    width: 100%;
+    padding: 0.8rem 1rem;
+    font: inherit;
+    font-size: 1.2rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    border: 1px solid var(--sage);
+    background: var(--warm-white);
+  }
+  button {
+    padding: 0.9rem;
+    font: inherit;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #fff;
+    background: var(--sage-ink);
+    border: 0;
+    cursor: pointer;
+  }
+  .error { margin: 0; font-size: 0.85rem; color: #8a3b3b; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 0.75rem;
+    max-width: 1200px;
+    margin: 2rem auto 0;
+    padding: 0;
+    list-style: none;
+  }
+  .grid img { display: block; width: 100%; height: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+</style>

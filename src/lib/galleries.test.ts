@@ -1,0 +1,118 @@
+import { readFile } from "node:fs/promises";
+import { AwsClient } from "aws4fetch";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { supabaseAdmin as db } from "./supabase-admin";
+import { listPhotos, openGallery, registerPhoto, startUpload } from "./galleries";
+
+const PHOTO = "public/images/retrato-naury-black.jpeg";
+const uploadedKeys: string[] = [];
+
+// Tests de integración contra Supabase (y R2) reales.
+// Crean un cliente y una sesión marcados TEST y los borran al terminar
+// (la sesión borra en cascada su galería y sus fotos).
+const env = import.meta.env;
+const hasCreds = Boolean(env.SUPABASE_SERVICE_ROLE_KEY && env.R2_BUCKET);
+
+// Código: 6 caracteres, mayúsculas y números sin 0/O/1/I/L
+const CODE_RE = /^[A-HJKMNP-Z2-9]{6}$/;
+const URL_RE = /^https:\/\/laurarodriguezfotografia\.com\/entrega\/[0-9a-f-]{36}$/;
+
+describe.skipIf(!hasCreds)("Galerías (integración)", () => {
+  let clientId = "";
+  let sessionId = "";
+
+  beforeAll(async () => {
+    const c = await db.from("clients").insert({ name: "TEST galerías" }).select("id").single();
+    if (c.error) throw c.error;
+    clientId = c.data.id;
+    const s = await db
+      .from("sessions")
+      .insert({
+        client_id: clientId,
+        type: "Otro",
+        starts_at: new Date().toISOString(),
+        status: "realizada",
+        notes: "TEST",
+      })
+      .select("id")
+      .single();
+    if (s.error) throw s.error;
+    sessionId = s.data.id;
+  });
+
+  afterAll(async () => {
+    // Borra de R2 las fotos subidas por los tests
+    const aws = new AwsClient({
+      accessKeyId: env.R2_ACCESS_KEY_ID,
+      secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+      service: "s3",
+      region: "auto",
+    });
+    const base = `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET}`;
+    await Promise.all(uploadedKeys.map((k) => aws.fetch(`${base}/${k}`, { method: "DELETE" })));
+
+    if (sessionId) await db.from("sessions").delete().eq("id", sessionId);
+    if (clientId) await db.from("clients").delete().eq("id", clientId);
+  });
+
+  it("al subir la primera foto, la sesión obtiene una galería con URL y un código de 6 caracteres", async () => {
+    const { gallery } = await startUpload(db, sessionId, ["foto-1.jpeg"]);
+
+    expect(gallery.url).toMatch(URL_RE);
+    expect(gallery.code).toMatch(CODE_RE);
+  });
+
+  it("la misma sesión conserva su URL y su código aunque se suban más fotos", async () => {
+    const first = await startUpload(db, sessionId, ["foto-2.jpeg"]);
+    const second = await startUpload(db, sessionId, ["foto-3.jpeg", "foto-4.jpeg"]);
+
+    expect(second.gallery.url).toBe(first.gallery.url);
+    expect(second.gallery.code).toBe(first.gallery.code);
+  });
+
+  it("una foto subida aparece en la lista de fotos de la sesión en el panel", async () => {
+    const { gallery, uploads } = await startUpload(db, sessionId, ["retrato.jpeg"]);
+    const [upload] = uploads;
+    uploadedKeys.push(upload.key);
+
+    const put = await fetch(upload.uploadUrl, { method: "PUT", body: await readFile(PHOTO) });
+    expect(put.ok).toBe(true);
+    await registerPhoto(db, gallery.id, upload.key, "retrato.jpeg");
+
+    const photos = await listPhotos(db, sessionId);
+    const photo = photos.find((p) => p.filename === "retrato.jpeg");
+    expect(photo).toBeDefined();
+    expect((await fetch(photo!.url)).ok).toBe(true); // el panel puede mostrarla
+  });
+
+  it("con la URL y el código correcto se obtienen todas las fotos de la galería", async () => {
+    const { gallery, uploads } = await startUpload(db, sessionId, ["familia-1.jpeg", "familia-2.jpeg"]);
+    const body = await readFile(PHOTO);
+    for (const u of uploads) {
+      uploadedKeys.push(u.key);
+      expect((await fetch(u.uploadUrl, { method: "PUT", body })).ok).toBe(true);
+      await registerPhoto(db, gallery.id, u.key, u.filename);
+    }
+    // Total de fotos registradas en la galería, contado directo en la base de datos
+    const { count } = await db
+      .from("gallery_photos")
+      .select("id", { count: "exact", head: true })
+      .eq("gallery_id", gallery.id);
+
+    const opened = await openGallery(db, gallery.id, gallery.code);
+
+    expect(opened).not.toBeNull();
+    expect(opened!.photos).toHaveLength(count!);
+    expect(opened!.photos.map((p) => p.filename)).toEqual(
+      expect.arrayContaining(["familia-1.jpeg", "familia-2.jpeg"]),
+    );
+    for (const p of opened!.photos) expect((await fetch(p.url)).ok).toBe(true);
+  });
+
+  it("con un código incorrecto no se obtiene ninguna foto", async () => {
+    const { gallery } = await startUpload(db, sessionId, []);
+    const wrong = gallery.code === "ZZZZZZ" ? "YYYYYY" : "ZZZZZZ";
+
+    expect(await openGallery(db, gallery.id, wrong)).toBeNull();
+  });
+});

@@ -17,6 +17,7 @@ Estado: aprobada (criterios y plan refinados con /story).
 ### GAL-02 · Subir fotos y compartir galería
 Como Laura, quiero subir las fotos terminadas de una sesión, sin importar su estado, y obtener una URL con su código, para que mi cliente vea sus fotos en una cuadrícula.
 Requiere: GAL-01
+Estado: aprobada (criterios y plan refinados con /story).
 
 ### GAL-03 · Tipo de sesión Navidad
 Como Laura, quiero poder elegir "Navidad" como tipo de sesión, para que solo esas sesiones tengan galería con el diseño navideño.
@@ -48,4 +49,16 @@ Requiere: GAL-02
 
 ### GAL-10 · Galería caducada
 Como cliente, quiero ver un mensaje de galería caducada cuando hayan pasado 30 días, para entender por qué ya no puedo ver mis fotos.
+Requiere: GAL-02
+
+### GAL-11 · Recordar el código
+Como cliente, quiero que mi navegador recuerde el código de mi galería, para no tener que escribirlo cada vez que entro.
+Requiere: GAL-02
+
+### GAL-12 · Editar galería compartida
+Como Laura, quiero añadir o quitar fotos de una galería ya compartida, para corregir la entrega sin tener que enviar una URL nueva.
+Requiere: GAL-02
+
+### GAL-13 · Versiones ligeras
+Como cliente, quiero que la cuadrícula cargue versiones ligeras de mis fotos y que las descargas sean en resolución original, para ver mi galería rápido sin perder calidad.
 Requiere: GAL-02
