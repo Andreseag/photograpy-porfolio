@@ -29,7 +29,7 @@ describe.skipIf(!hasCreds)("Galerías (integración)", () => {
       .from("sessions")
       .insert({
         client_id: clientId,
-        type: "Otro",
+        type: "Navidad",
         starts_at: new Date().toISOString(),
         status: "realizada",
         notes: "TEST",
@@ -51,7 +51,8 @@ describe.skipIf(!hasCreds)("Galerías (integración)", () => {
     const base = `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET}`;
     await Promise.all(uploadedKeys.map((k) => aws.fetch(`${base}/${k}`, { method: "DELETE" })));
 
-    if (sessionId) await db.from("sessions").delete().eq("id", sessionId);
+    // Todas las sesiones del cliente TEST (la principal y las creadas en cada test)
+    if (clientId) await db.from("sessions").delete().eq("client_id", clientId);
     if (clientId) await db.from("clients").delete().eq("id", clientId);
   });
 
@@ -114,5 +115,28 @@ describe.skipIf(!hasCreds)("Galerías (integración)", () => {
     const wrong = gallery.code === "ZZZZZZ" ? "YYYYYY" : "ZZZZZZ";
 
     expect(await openGallery(db, gallery.id, wrong)).toBeNull();
+  });
+
+  it("no se pueden subir fotos a una sesión que no es de Navidad, y no se le crea galería", async () => {
+    const s = await db
+      .from("sessions")
+      .insert({
+        client_id: clientId,
+        type: "Familia",
+        starts_at: new Date().toISOString(),
+        status: "realizada",
+        notes: "TEST",
+      })
+      .select("id")
+      .single();
+    if (s.error) throw s.error;
+
+    await expect(startUpload(db, s.data.id, ["foto.jpeg"])).rejects.toThrow();
+
+    const { count } = await db
+      .from("galleries")
+      .select("id", { count: "exact", head: true })
+      .eq("session_id", s.data.id);
+    expect(count).toBe(0);
   });
 });

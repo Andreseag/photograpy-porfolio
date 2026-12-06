@@ -46,6 +46,13 @@ export async function getGallery(db: SupabaseClient, sessionId: string) {
 // Prepara la subida de fotos de una sesión: crea su galería la primera vez
 // y devuelve un enlace de subida directa a R2 por cada archivo.
 export async function startUpload(db: SupabaseClient, sessionId: string, filenames: string[]) {
+  // Por ahora solo las sesiones de Navidad tienen galería (GAL-03)
+  const session = await db.from("sessions").select("type").eq("id", sessionId).single();
+  if (session.error) throw session.error;
+  if (session.data.type !== "Navidad") {
+    throw new Error("Las galerías de entrega solo están disponibles para sesiones de Navidad");
+  }
+
   const g = await getOrCreateGallery(db, sessionId);
   const uploads = await Promise.all(
     filenames.map(async (filename) => {

@@ -22,6 +22,7 @@ Estado: aprobada (criterios y plan refinados con /story).
 ### GAL-03 · Tipo de sesión Navidad
 Como Laura, quiero poder elegir "Navidad" como tipo de sesión, para que solo esas sesiones tengan galería con el diseño navideño.
 Requiere: GAL-02
+Estado: aprobada (criterios y plan refinados con /story).
 
 ### GAL-04 · Portada navideña
 Como cliente, quiero ver una portada navideña con la estrella, mis fotos en polaroids formando un árbol, "¡Feliz Navidad!", el texto de agradecimiento y el botón "Mira tu galería aquí", para sentir que la entrega es especial.
