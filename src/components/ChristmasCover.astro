@@ -10,6 +10,11 @@ const { photos } = Astro.props;
 const treePhotos = photos.length
   ? Array.from({ length: 6 }, (_, i) => photos[i % photos.length])
   : [];
+
+// Lado por el que entra cada posición del árbol (GAL-05): nunca desde arriba
+const FROM = ['bottom', 'left', 'right', 'left', 'bottom', 'right'];
+// Turno de entrada de cada posición: de la base hacia arriba (4, 5, 6, 2, 3, 1)
+const TURN = [6, 4, 5, 1, 2, 3];
 ---
 <section class="xmas-cover">
   <svg class="star" role="img" aria-label="Estrella de Navidad" viewBox="0 0 100 100">
@@ -17,8 +22,8 @@ const treePhotos = photos.length
   </svg>
 
   <ul class="tree">
-    {treePhotos.map((p) => (
-      <li class="polaroid"><img src={p.url} alt={p.filename} /></li>
+    {treePhotos.map((p, i) => (
+      <li class="polaroid" data-from={FROM[i]} data-turn={TURN[i]} style={`--turn: ${TURN[i]}`}><img src={p.url} alt={p.filename} /></li>
     ))}
   </ul>
 
@@ -26,6 +31,40 @@ const treePhotos = photos.length
   <button class="cta" type="button">Mira tu galería aquí</button>
   <p class="thanks">Gracias por confiar en Laura Rodríguez Fotografía</p>
 </section>
+
+<!--
+  Animación del árbol (GAL-05). Inline para que corra antes de pintar la portada.
+  Sin este script (o con "reducir movimiento") la portada se ve completa y quieta.
+-->
+<script is:inline>
+  (() => {
+    const cover = document.querySelector('.xmas-cover');
+    if (!cover || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    cover.classList.add('anim');
+
+    // Esperar a que carguen las fotos del árbol, como máximo 4 s
+    const imgs = [...cover.querySelectorAll('.polaroid img')];
+    const loaded = Promise.all(
+      imgs.map((img) =>
+        img.complete
+          ? null
+          : new Promise((ok) => {
+              img.addEventListener('load', ok, { once: true });
+              img.addEventListener('error', ok, { once: true });
+            }),
+      ),
+    );
+    const limit = new Promise((ok) => setTimeout(ok, 4000));
+
+    Promise.race([loaded, limit]).then(() => {
+      cover.classList.add('play');
+      // Al terminar la última foto (turno 6) aparecen el título, el botón y el agradecimiento
+      const done = () => cover.classList.add('done');
+      cover.querySelector('.polaroid[data-turn="6"]')?.addEventListener('animationend', done, { once: true });
+      setTimeout(done, 3500); // por si el evento no llega
+    });
+  })();
+</script>
 
 <!-- Letra manuscrita solo para la portada (no se carga en el resto del sitio) -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -112,6 +151,30 @@ const treePhotos = photos.length
     border-radius: 999px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
     cursor: pointer;
+  }
+
+  /* ── Animación (GAL-05): solo con la clase .anim que pone el script ── */
+  .polaroid[data-from='left'] { --dx: -120vw; }
+  .polaroid[data-from='right'] { --dx: 120vw; }
+  .polaroid[data-from='bottom'] { --dy: 100svh; }
+
+  .xmas-cover.anim .polaroid {
+    opacity: 0;
+    translate: var(--dx, 0) var(--dy, 0);
+  }
+  /* 6 fotos, una cada 0,44 s, 0,8 s cada una: el árbol queda armado a los 3 s */
+  .xmas-cover.anim.play .polaroid {
+    animation: polaroid-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    animation-delay: calc((var(--turn) - 1) * 0.44s);
+  }
+  @keyframes polaroid-in {
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  .xmas-cover.anim:not(.done) :is(.title, .cta, .thanks) {
+    visibility: hidden;
   }
 
   .thanks {

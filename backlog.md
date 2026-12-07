@@ -32,6 +32,7 @@ Estado: aprobada (criterios y plan refinados con /story). Letra manuscrita: Grea
 ### GAL-05 · Animación del árbol
 Como cliente, quiero que las fotos del árbol entren animadas desde los lados y desde abajo mientras la estrella se queda fija, para que la portada se sienta mágica.
 Requiere: GAL-04
+Estado: aprobada (criterios y plan refinados con /story). Incluye: sin animación si el dispositivo pide reducir movimiento.
 
 ### GAL-06 · Animación del texto
 Como cliente, quiero que, cuando el árbol esté armado, "¡Feliz Navidad!" se escriba letra por letra y después aparezcan con una transición el texto y el botón, para que la portada termine de forma especial.
