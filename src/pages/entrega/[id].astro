@@ -2,33 +2,80 @@
 export const prerender = false;
 import Layout from '../../layouts/Layout.astro';
 import { supabaseAdmin } from '../../lib/supabase-admin';
-import { openGallery } from '../../lib/galleries';
+import { galleryExpiresAt, openGallery } from '../../lib/galleries';
 import ChristmasCover from '../../components/ChristmasCover.astro';
 
 // Galería privada del cliente: pide el código y, si es correcto, muestra las fotos.
 const id = String(Astro.params.id);
 let error = '';
 let photos: { filename: string; url: string }[] | null = null;
+let code = '';
+// Un id mal formado hace fallar la consulta: se trata como galería no caducada (pedirá el código)
+const expiresAt = await galleryExpiresAt(supabaseAdmin, id).catch(() => null);
+const expired = expiresAt !== null && Date.now() > expiresAt.getTime();
 
-if (Astro.request.method === 'POST') {
-  const form = await Astro.request.formData();
-  // Los códigos solo tienen mayúsculas: "k7m4px" se acepta como "K7M4PX"
-  const code = String(form.get('code') ?? '').trim().toUpperCase();
+// El código correcto se recuerda en este navegador, solo para esta galería y hasta que caduque (GAL-11)
+const cookieName = `galeria-${id}`;
+const typed = Astro.request.method === 'POST';
+
+if (!expired) {
+  if (typed) {
+    const form = await Astro.request.formData();
+    // Los códigos solo tienen mayúsculas: "k7m4px" se acepta como "K7M4PX"
+    code = String(form.get('code') ?? '').trim().toUpperCase();
+  } else {
+    code = Astro.cookies.get(cookieName)?.value ?? '';
+  }
   // Un id mal formado hace fallar la consulta: se trata igual que un código incorrecto
-  const opened = await openGallery(supabaseAdmin, id, code).catch(() => null);
-  if (opened) photos = opened.photos;
-  else error = 'El código no es válido. Revisa el mensaje que te envió Laura.';
+  const opened = code ? await openGallery(supabaseAdmin, id, code).catch(() => null) : null;
+  if (opened) {
+    photos = opened.photos;
+    if (typed && expiresAt) {
+      Astro.cookies.set(cookieName, code, {
+        path: `/entrega/${id}`,
+        expires: expiresAt,
+        httpOnly: true, // el JavaScript de la página no puede leerlo
+        sameSite: 'lax',
+        secure: import.meta.env.PROD,
+      });
+    }
+  } else if (typed) {
+    error = 'El código no es válido. Revisa el mensaje que te envió Laura.';
+  }
 }
 ---
 <Layout title="Tu galería | Laura Rodríguez Fotografía" description="Galería privada de tu sesión.">
   {photos && <ChristmasCover photos={photos} />}
   <main class="entrega">
-    {photos ? (
-      <section>
+    {expired ? (
+      <section class="access">
+        <p class="eyebrow">Galería privada</p>
+        <h1>Laura Rodríguez <em>Fotografía</em></h1>
+        <p class="expired">
+          Esta galería ha caducado. Las galerías están disponibles durante 10 días.
+          Si necesitas tus fotos, escríbele a Laura.
+        </p>
+      </section>
+    ) : photos ? (
+      <section id="galeria">
         <p class="eyebrow">Tu galería</p>
-        <ul class="grid">
-          {photos.map((p) => (
-            <li><img src={p.url} alt={p.filename} loading="lazy" /></li>
+        <div class="all">
+          <button type="button" class="download-all" data-total={photos.length}>Descargar todas</button>
+          <div class="progress" hidden>
+            <div class="bar"><span></span></div>
+            <p class="progress-text" aria-live="polite"></p>
+          </div>
+        </div>
+        <ul class="grid" data-gallery={id} data-code={code}>
+          {photos.map((p, i) => (
+            <li>
+              <img src={p.url} alt={p.filename} loading="lazy" />
+              <button type="button" class="download" data-n={i + 1} aria-label={`Descargar foto ${i + 1}`}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" />
+                </svg>
+              </button>
+            </li>
           ))}
         </ul>
       </section>
@@ -48,6 +95,76 @@ if (Astro.request.method === 'POST') {
     )}
   </main>
 </Layout>
+
+<script>
+  // Descargar una foto (GAL-08): el enlace se pide al tocar, así sirve aunque la galería lleve horas abierta
+  const grid = document.querySelector<HTMLElement>('.grid');
+  grid?.addEventListener('click', async (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>('.download');
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    try {
+      const res = await fetch(`/entrega/${grid.dataset.gallery}/descarga`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: grid.dataset.code, n: Number(button.dataset.n) }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const { url } = await res.json();
+      // El enlace pide al navegador guardar el archivo: la página no cambia
+      location.href = url;
+    } catch {
+      alert('No se pudo descargar la foto. Inténtalo de nuevo.');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // Descargar todas (GAL-09): fotos sueltas, una tras otra, cada una con su enlace recién creado
+  const all = document.querySelector<HTMLButtonElement>('.download-all');
+  const progress = document.querySelector<HTMLElement>('.progress');
+  const bar = document.querySelector<HTMLElement>('.progress .bar span');
+  const text = document.querySelector<HTMLElement>('.progress-text');
+  const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+  all?.addEventListener('click', async () => {
+    if (!grid || all.disabled) return;
+    const total = Number(all.dataset.total);
+    all.disabled = true;
+    progress!.hidden = false;
+    const show = (done: number, message: string) => {
+      bar!.style.width = `${(done / total) * 100}%`;
+      text!.textContent = message;
+    };
+
+    for (let n = 1; n <= total; n++) {
+      show(n - 1, `Descargando ${n} de ${total}`);
+      try {
+        const res = await fetch(`/entrega/${grid.dataset.gallery}/descarga`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: grid.dataset.code, n }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const { url } = await res.json();
+        // Un marco oculto por foto: así una descarga no cancela la anterior
+        const frame = document.createElement('iframe');
+        frame.hidden = true;
+        frame.src = url;
+        document.body.append(frame);
+        setTimeout(() => frame.remove(), 60_000);
+      } catch {
+        show(n - 1, `No se pudo descargar la foto ${n}. Inténtalo de nuevo.`);
+        all.disabled = false;
+        return;
+      }
+      // Pausa corta: los navegadores bloquean muchas descargas seguidas
+      await wait(1000);
+    }
+    show(total, `¡Listo! ${total} fotos descargadas`);
+    all.disabled = false;
+  });
+</script>
 
 <style>
   .entrega {
@@ -97,15 +214,71 @@ if (Astro.request.method === 'POST') {
     border: 0;
     cursor: pointer;
   }
+  .expired { font-size: 1rem; line-height: 1.7; color: var(--ink-soft); }
   .error { margin: 0; font-size: 0.85rem; color: #8a3b3b; }
-  .grid {
+  /* Mosaico (GAL-07): fotos completas, sin recortar, en columnas de al menos 260 px */
+  /* Descargar todas (GAL-09): botón y barra de progreso salvia */
+  .all {
+    max-width: 320px;
+    margin: 1.2rem auto 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 0.75rem;
+    gap: 0.6rem;
+    text-align: center;
+  }
+  .download-all:disabled { opacity: 0.6; cursor: progress; }
+  .bar {
+    height: 3px;
+    background: rgb(0 0 0 / 0.08);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar span {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: var(--sage);
+    transition: width 0.4s ease;
+  }
+  .progress-text {
+    margin: 0.5rem 0 0;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    color: var(--ink-soft);
+  }
+  .grid {
+    columns: 260px;
+    column-gap: 0.75rem;
     max-width: 1200px;
     margin: 2rem auto 0;
     padding: 0;
     list-style: none;
   }
-  .grid img { display: block; width: 100%; height: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+  .grid li {
+    position: relative;
+    break-inside: avoid;
+    margin-bottom: 0.75rem;
+  }
+  /* Icono de descarga, siempre visible (en el móvil no hay "pasar el ratón") */
+  .download {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0.55rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgb(250 246 240 / 0.85);
+    color: var(--ink);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+  .download svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .download:disabled { opacity: 0.6; cursor: progress; }
+  .grid img { display: block; width: 100%; height: auto; }
+
+  /* El botón de la portada baja con desplazamiento suave, salvo si se pide reducir movimiento */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html) { scroll-behavior: smooth; }
+  }
 </style>

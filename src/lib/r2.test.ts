@@ -72,7 +72,8 @@ describe.skipIf(!hasR2)("R2 (integración)", () => {
     expect(put.ok).toBe(true);
 
     const link = await downloadUrl(key, 1); // vence en 1 segundo
-    await new Promise((r) => setTimeout(r, 2_000));
+    // Espera 5 s: el enlace se firma con el reloj local y el de R2 puede ir unos segundos por detrás
+    await new Promise((r) => setTimeout(r, 5_000));
     const get = await fetch(link);
 
     expect(get.status).toBe(403);

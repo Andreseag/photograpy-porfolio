@@ -32,6 +32,21 @@ async function getOrCreateGallery(db: SupabaseClient, sessionId: string) {
 
 const LINK_SECONDS = 15 * 60;
 
+// Las galerías caducan a los 10 días de subir la primera foto (cuando se crea la galería)
+const EXPIRES_MS = 10 * 24 * 60 * 60 * 1000;
+const hasExpired = (createdAt: string) => Date.now() - new Date(createdAt).getTime() > EXPIRES_MS;
+
+// Fecha en que caduca la galería (null si no existe)
+export async function galleryExpiresAt(db: SupabaseClient, galleryId: string) {
+  const { data, error } = await db
+    .from("galleries")
+    .select("created_at")
+    .eq("id", galleryId)
+    .maybeSingle();
+  if (error) throw error;
+  return data && new Date(new Date(data.created_at).getTime() + EXPIRES_MS);
+}
+
 // Galería de una sesión, si ya existe (no la crea)
 export async function getGallery(db: SupabaseClient, sessionId: string) {
   const { data, error } = await db
@@ -98,6 +113,25 @@ export async function openGallery(db: SupabaseClient, galleryId: string, code: s
     })),
   );
   return { photos };
+}
+
+// Enlace para guardar la foto n (1, 2… en orden de subida), solo si el código coincide.
+// Se genera al momento, así funciona aunque la galería lleve mucho rato abierta.
+export async function photoDownload(db: SupabaseClient, galleryId: string, code: string, n: number) {
+  const { data, error } = await db
+    .from("galleries")
+    .select("code, created_at, gallery_photos(r2_key, created_at)")
+    .eq("id", galleryId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data || data.code !== code || hasExpired(data.created_at)) return null;
+
+  const rows = [...data.gallery_photos].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const photo = rows[n - 1];
+  if (!photo) return null;
+  const ext = photo.r2_key.split(".").pop();
+  const name = `laura-rodriguez-navidad-${String(n).padStart(2, "0")}.${ext}`;
+  return { url: await downloadUrl(photo.r2_key, LINK_SECONDS, name) };
 }
 
 // Fotos de la galería de una sesión, con un enlace temporal para mostrarlas
