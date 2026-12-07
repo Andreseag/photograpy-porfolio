@@ -9,11 +9,12 @@ import ChristmasCover from '../../components/ChristmasCover.astro';
 const id = String(Astro.params.id);
 let error = '';
 let photos: { filename: string; url: string }[] | null = null;
+let code = '';
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   // Los códigos solo tienen mayúsculas: "k7m4px" se acepta como "K7M4PX"
-  const code = String(form.get('code') ?? '').trim().toUpperCase();
+  code = String(form.get('code') ?? '').trim().toUpperCase();
   // Un id mal formado hace fallar la consulta: se trata igual que un código incorrecto
   const opened = await openGallery(supabaseAdmin, id, code).catch(() => null);
   if (opened) photos = opened.photos;
@@ -24,11 +25,18 @@ if (Astro.request.method === 'POST') {
   {photos && <ChristmasCover photos={photos} />}
   <main class="entrega">
     {photos ? (
-      <section>
+      <section id="galeria">
         <p class="eyebrow">Tu galería</p>
-        <ul class="grid">
-          {photos.map((p) => (
-            <li><img src={p.url} alt={p.filename} loading="lazy" /></li>
+        <ul class="grid" data-gallery={id} data-code={code}>
+          {photos.map((p, i) => (
+            <li>
+              <img src={p.url} alt={p.filename} loading="lazy" />
+              <button type="button" class="download" data-n={i + 1} aria-label={`Descargar foto ${i + 1}`}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" />
+                </svg>
+              </button>
+            </li>
           ))}
         </ul>
       </section>
@@ -48,6 +56,31 @@ if (Astro.request.method === 'POST') {
     )}
   </main>
 </Layout>
+
+<script>
+  // Descargar una foto (GAL-08): el enlace se pide al tocar, así sirve aunque la galería lleve horas abierta
+  const grid = document.querySelector<HTMLElement>('.grid');
+  grid?.addEventListener('click', async (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>('.download');
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    try {
+      const res = await fetch(`/entrega/${grid.dataset.gallery}/descarga`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: grid.dataset.code, n: Number(button.dataset.n) }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const { url } = await res.json();
+      // El enlace pide al navegador guardar el archivo: la página no cambia
+      location.href = url;
+    } catch {
+      alert('No se pudo descargar la foto. Inténtalo de nuevo.');
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
 
 <style>
   .entrega {
@@ -98,14 +131,41 @@ if (Astro.request.method === 'POST') {
     cursor: pointer;
   }
   .error { margin: 0; font-size: 0.85rem; color: #8a3b3b; }
+  /* Mosaico (GAL-07): fotos completas, sin recortar, en columnas de al menos 260 px */
   .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 0.75rem;
+    columns: 260px;
+    column-gap: 0.75rem;
     max-width: 1200px;
     margin: 2rem auto 0;
     padding: 0;
     list-style: none;
   }
-  .grid img { display: block; width: 100%; height: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+  .grid li {
+    position: relative;
+    break-inside: avoid;
+    margin-bottom: 0.75rem;
+  }
+  /* Icono de descarga, siempre visible (en el móvil no hay "pasar el ratón") */
+  .download {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0.55rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgb(250 246 240 / 0.85);
+    color: var(--ink);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+  .download svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .download:disabled { opacity: 0.6; cursor: progress; }
+  .grid img { display: block; width: 100%; height: auto; }
+
+  /* El botón de la portada baja con desplazamiento suave, salvo si se pide reducir movimiento */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html) { scroll-behavior: smooth; }
+  }
 </style>

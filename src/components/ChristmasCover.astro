@@ -33,7 +33,7 @@ const TURN = [6, 4, 5, 1, 2, 3];
       {TITLE_GLYPHS.map((g, i) => <path d={g.d} pathLength="1" style={`--i: ${i}`} />)}
     </svg>
   </h1>
-  <button class="cta" type="button">Mira tu galería aquí</button>
+  <a class="cta" href="#galeria">Mira tu galería aquí</a>
   <p class="thanks">Gracias por confiar en Laura Rodríguez Fotografía</p>
 </section>
 
@@ -146,6 +146,8 @@ const TURN = [6, 4, 5, 1, 2, 3];
   }
 
   .cta {
+    display: inline-block;
+    text-decoration: none;
     padding: 0.7em 1.8em;
     font-family: var(--font-display, serif);
     font-size: clamp(0.95rem, 2.2svh, 1.15rem);

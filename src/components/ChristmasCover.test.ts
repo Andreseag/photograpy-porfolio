@@ -87,6 +87,14 @@ describe("Animación del título", () => {
   });
 });
 
+describe("Ir a la galería", () => {
+  it('el botón "Mira tu galería aquí" lleva al inicio de la galería', async () => {
+    const html = await render([1, 2, 3, 4, 5, 6].map(photo));
+
+    expect(html).toMatch(/<a[^>]*href="#galeria"[^>]*>\s*Mira tu galería aquí\s*<\/a>/);
+  });
+});
+
 // Valor de un atributo en cada polaroid, en orden de posición en el árbol
 function polaroidAttr(html: string, attr: string) {
   return [...html.matchAll(/<li[^>]*class="polaroid[^"]*"[^>]*>/g)].map(

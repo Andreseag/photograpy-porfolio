@@ -42,10 +42,12 @@ Estado: aprobada (criterios y plan refinados con /story). Efecto: trazo del cont
 ### GAL-07 · Ver galería en cuadrícula
 Como cliente, quiero que el botón "Mira tu galería aquí" baje hasta una cuadrícula con todas mis fotos, sin carrusel, para verlas de un vistazo.
 Requiere: GAL-04
+Estado: aprobada (criterios y plan refinados con /story). Fotos completas en mosaico sobre crema; tocar una foto no abre nada.
 
 ### GAL-08 · Descargar una foto
 Como cliente, quiero descargar cada foto por separado, para guardar solo las que me gustan.
 Requiere: GAL-02
+Estado: aprobada (criterios y plan refinados con /story). Icono en la esquina de cada foto; nombre "laura-rodriguez-navidad-NN"; funciona aunque la galería lleve más de 15 min abierta.
 
 ### GAL-09 · Descargar todas las fotos
 Como cliente, quiero descargar todas las fotos con un solo botón, para tener la sesión completa sin ir foto por foto.
