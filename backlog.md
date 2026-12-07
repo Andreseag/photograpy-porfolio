@@ -37,6 +37,7 @@ Estado: aprobada (criterios y plan refinados con /story). Incluye: sin animació
 ### GAL-06 · Animación del texto
 Como cliente, quiero que, cuando el árbol esté armado, "¡Feliz Navidad!" se escriba letra por letra y después aparezcan con una transición el texto y el botón, para que la portada termine de forma especial.
 Requiere: GAL-05
+Estado: aprobada (criterios y plan refinados con /story). Efecto: trazo del contorno de Great Vibes y luego relleno (b1), ~1,5 s; botón y agradecimiento juntos con fundido.
 
 ### GAL-07 · Ver galería en cuadrícula
 Como cliente, quiero que el botón "Mira tu galería aquí" baje hasta una cuadrícula con todas mis fotos, sin carrusel, para verlas de un vistazo.
