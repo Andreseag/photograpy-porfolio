@@ -46,6 +46,42 @@ describe("Portada navideña", () => {
   });
 });
 
+describe("Animación del árbol", () => {
+  it("cada polaroid entra por su lado: 1 y 5 desde abajo, 2 y 4 desde la izquierda, 3 y 6 desde la derecha", async () => {
+    const html = await render([1, 2, 3, 4, 5, 6].map(photo));
+
+    expect(polaroidAttr(html, "data-from")).toEqual([
+      "bottom", // 1
+      "left", // 2
+      "right", // 3
+      "left", // 4
+      "bottom", // 5
+      "right", // 6
+    ]);
+  });
+
+  it("las polaroids entran en el orden 4, 5, 6, 2, 3, 1", async () => {
+    const html = await render([1, 2, 3, 4, 5, 6].map(photo));
+
+    // Turno de entrada de cada posición del árbol (1 = entra primero)
+    expect(polaroidAttr(html, "data-turn")).toEqual([
+      "6", // posición 1 (arriba) entra la última
+      "4", // posición 2
+      "5", // posición 3
+      "1", // posición 4 (base, izquierda) entra la primera
+      "2", // posición 5
+      "3", // posición 6
+    ]);
+  });
+});
+
+// Valor de un atributo en cada polaroid, en orden de posición en el árbol
+function polaroidAttr(html: string, attr: string) {
+  return [...html.matchAll(/<li[^>]*class="polaroid[^"]*"[^>]*>/g)].map(
+    (m) => m[0].match(new RegExp(`${attr}="([^"]*)"`))?.[1],
+  );
+}
+
 // Las fotos de la portada, en el orden en que aparecen
 function imageSources(html: string) {
   return [...html.matchAll(/<img[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]);
