@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f4f8f3" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Sin conexión · Admin</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #faf9f6;
+        color: #2c2c28;
+        font-family: 'Jost', system-ui, sans-serif;
+        font-weight: 300;
+        text-align: center;
+        padding: 1.5rem;
+        box-sizing: border-box;
+      }
+      img { width: 72px; height: 72px; border-radius: 16px; }
+      h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 400; font-size: 2rem; margin: 1rem 0 .5rem; color: #4a6b45; }
+      p { color: #5a5852; max-width: 28rem; line-height: 1.6; margin: 0 auto 1.5rem; }
+      button {
+        font: inherit; border: 1px solid #7a9e74; background: #4a6b45; color: #fff;
+        padding: .7rem 1.6rem; border-radius: 999px; cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon-192.png" alt="" />
+      <h1>Sin conexión</h1>
+      <p>No hay internet en este momento. Cuando vuelva la conexión, intenta de nuevo para ver tus clientes y sesiones.</p>
+      <button type="button" onclick="location.reload()">Reintentar</button>
+    </main>
+  </body>
+</html>
