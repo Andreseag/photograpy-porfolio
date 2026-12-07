@@ -75,6 +75,18 @@ describe("Animación del árbol", () => {
   });
 });
 
+describe("Animación del título", () => {
+  it('el título es un dibujo vectorial, una forma por letra, y conserva "¡Feliz Navidad!" para lectores de pantalla', async () => {
+    const html = await render([1, 2, 3, 4, 5, 6].map(photo));
+    const title = html.match(/<h1[^>]*>[\s\S]*?<\/h1>/)?.[0] ?? "";
+
+    // Nombre accesible: la frase completa
+    expect(title).toMatch(/aria-label="¡Feliz Navidad!"/);
+    // "¡Feliz Navidad!" tiene 14 letras y signos sin contar el espacio: ¡ F e l i z N a v i d a d !
+    expect(title.match(/<path\b/g)).toHaveLength(14);
+  });
+});
+
 // Valor de un atributo en cada polaroid, en orden de posición en el árbol
 function polaroidAttr(html: string, attr: string) {
   return [...html.matchAll(/<li[^>]*class="polaroid[^"]*"[^>]*>/g)].map(
