@@ -121,7 +121,8 @@ Galería privada con las fotos terminadas de una sesión, para el cliente de Lau
 - La plantilla de la galería depende del **tipo de sesión**. Por ahora solo existe la de **Navidad**
   (nuevo tipo de sesión); los demás tipos **no tienen galería** todavía.
 - El cliente puede descargar **cada foto** y también **todas** con un botón.
-- Las galerías **caducan a los 30 días** (todas igual); después se muestra un mensaje de galería caducada.
+- Las galerías **caducan a los 10 días** desde que Laura sube la primera foto (todas igual); después se muestra
+  un mensaje de galería caducada y las fotos se borran.
 
 Plantilla Navidad:
 - Portada: fondo rojo, estrella dorada **estática** arriba, fotos de la galería (elegidas
@@ -132,7 +133,7 @@ Plantilla Navidad:
 - El botón desplaza hacia abajo a una **cuadrícula** con todas las fotos (sin carrusel/slides).
 
 Decisiones caras de cambiar (ya tomadas): acceso por URL + código; una plantilla por tipo de sesión;
-caducidad de 30 días.
+caducidad de 10 días.
 
 Stack (GAL-01): el del proyecto (Astro + Supabase + Vercel) + **Cloudflare R2** para las fotos.
 - Supabase guarda los datos (sesiones, galerías, códigos); R2 guarda solo los archivos de las fotos.

@@ -6,9 +6,9 @@ Uso: `/story @GAL-02` o `/story @Subir fotos y compartir galería` (ID o nombre,
 
 Galería privada de fotos terminadas para los clientes de Laura. Laura sube las fotos de una sesión y
 envía una URL; el cliente entra con un código, ve sus fotos con la plantilla del tipo de sesión y las
-descarga durante 30 días. Por ahora solo hay plantilla para sesiones de Navidad.
+descarga durante 10 días. Por ahora solo hay plantilla para sesiones de Navidad.
 
-Decisiones caras: acceso por URL + código; una plantilla por tipo de sesión; caducidad de 30 días.
+Decisiones caras: acceso por URL + código; una plantilla por tipo de sesión; caducidad de 10 días.
 
 ### GAL-01 · Stack de galerías
 Como Laura, quiero que las galerías funcionen sobre el stack actual del sitio y que las fotos terminadas se guarden en Cloudflare R2, para que puedan crecer sin rehacer nada.
@@ -55,8 +55,9 @@ Requiere: GAL-02
 Estado: aprobada (criterios y plan refinados con /story). Fotos sueltas (sin ZIP), una tras otra con pausa corta; botón arriba de la cuadrícula; barra de progreso salvia "Descargando N de M" y "¡Listo! N fotos descargadas".
 
 ### GAL-10 · Galería caducada
-Como cliente, quiero ver un mensaje de galería caducada cuando hayan pasado 30 días, para entender por qué ya no puedo ver mis fotos.
+Como cliente, quiero ver un mensaje de galería caducada cuando hayan pasado 10 días, para entender por qué ya no puedo ver mis fotos.
 Requiere: GAL-02
+Estado: aprobada (criterios y plan refinados con /story). 10 días desde la primera foto subida; mensaje al abrir la URL sin pedir código; la descarga también se niega. Borrado de fotos: GAL-15.
 
 ### GAL-11 · Recordar el código
 Como cliente, quiero que mi navegador recuerde el código de mi galería, para no tener que escribirlo cada vez que entro.
@@ -73,3 +74,7 @@ Requiere: GAL-02
 ### GAL-14 · Pantalla de código navideña
 Como cliente, quiero que la pantalla donde escribo mi código tenga estilo navideño, para que la entrega se sienta especial desde el primer momento.
 Requiere: GAL-04
+
+### GAL-15 · Borrar galerías caducadas
+Como Laura, quiero que las fotos de las galerías caducadas se borren solas, para no pagar por almacenamiento que ya nadie usa.
+Requiere: GAL-10

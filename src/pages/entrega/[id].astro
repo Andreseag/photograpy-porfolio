@@ -2,7 +2,7 @@
 export const prerender = false;
 import Layout from '../../layouts/Layout.astro';
 import { supabaseAdmin } from '../../lib/supabase-admin';
-import { openGallery } from '../../lib/galleries';
+import { isGalleryExpired, openGallery } from '../../lib/galleries';
 import ChristmasCover from '../../components/ChristmasCover.astro';
 
 // Galería privada del cliente: pide el código y, si es correcto, muestra las fotos.
@@ -10,8 +10,10 @@ const id = String(Astro.params.id);
 let error = '';
 let photos: { filename: string; url: string }[] | null = null;
 let code = '';
+// Un id mal formado hace fallar la consulta: se trata como galería no caducada (pedirá el código)
+const expired = await isGalleryExpired(supabaseAdmin, id).catch(() => false);
 
-if (Astro.request.method === 'POST') {
+if (!expired && Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   // Los códigos solo tienen mayúsculas: "k7m4px" se acepta como "K7M4PX"
   code = String(form.get('code') ?? '').trim().toUpperCase();
@@ -24,7 +26,16 @@ if (Astro.request.method === 'POST') {
 <Layout title="Tu galería | Laura Rodríguez Fotografía" description="Galería privada de tu sesión.">
   {photos && <ChristmasCover photos={photos} />}
   <main class="entrega">
-    {photos ? (
+    {expired ? (
+      <section class="access">
+        <p class="eyebrow">Galería privada</p>
+        <h1>Laura Rodríguez <em>Fotografía</em></h1>
+        <p class="expired">
+          Esta galería ha caducado. Las galerías están disponibles durante 10 días.
+          Si necesitas tus fotos, escríbele a Laura.
+        </p>
+      </section>
+    ) : photos ? (
       <section id="galeria">
         <p class="eyebrow">Tu galería</p>
         <div class="all">
@@ -182,6 +193,7 @@ if (Astro.request.method === 'POST') {
     border: 0;
     cursor: pointer;
   }
+  .expired { font-size: 1rem; line-height: 1.7; color: var(--ink-soft); }
   .error { margin: 0; font-size: 0.85rem; color: #8a3b3b; }
   /* Mosaico (GAL-07): fotos completas, sin recortar, en columnas de al menos 260 px */
   /* Descargar todas (GAL-09): botón y barra de progreso salvia */
