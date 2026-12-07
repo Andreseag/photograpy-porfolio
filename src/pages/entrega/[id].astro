@@ -27,6 +27,13 @@ if (Astro.request.method === 'POST') {
     {photos ? (
       <section id="galeria">
         <p class="eyebrow">Tu galería</p>
+        <div class="all">
+          <button type="button" class="download-all" data-total={photos.length}>Descargar todas</button>
+          <div class="progress" hidden>
+            <div class="bar"><span></span></div>
+            <p class="progress-text" aria-live="polite"></p>
+          </div>
+        </div>
         <ul class="grid" data-gallery={id} data-code={code}>
           {photos.map((p, i) => (
             <li>
@@ -80,6 +87,51 @@ if (Astro.request.method === 'POST') {
       button.disabled = false;
     }
   });
+
+  // Descargar todas (GAL-09): fotos sueltas, una tras otra, cada una con su enlace recién creado
+  const all = document.querySelector<HTMLButtonElement>('.download-all');
+  const progress = document.querySelector<HTMLElement>('.progress');
+  const bar = document.querySelector<HTMLElement>('.progress .bar span');
+  const text = document.querySelector<HTMLElement>('.progress-text');
+  const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+  all?.addEventListener('click', async () => {
+    if (!grid || all.disabled) return;
+    const total = Number(all.dataset.total);
+    all.disabled = true;
+    progress!.hidden = false;
+    const show = (done: number, message: string) => {
+      bar!.style.width = `${(done / total) * 100}%`;
+      text!.textContent = message;
+    };
+
+    for (let n = 1; n <= total; n++) {
+      show(n - 1, `Descargando ${n} de ${total}`);
+      try {
+        const res = await fetch(`/entrega/${grid.dataset.gallery}/descarga`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: grid.dataset.code, n }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const { url } = await res.json();
+        // Un marco oculto por foto: así una descarga no cancela la anterior
+        const frame = document.createElement('iframe');
+        frame.hidden = true;
+        frame.src = url;
+        document.body.append(frame);
+        setTimeout(() => frame.remove(), 60_000);
+      } catch {
+        show(n - 1, `No se pudo descargar la foto ${n}. Inténtalo de nuevo.`);
+        all.disabled = false;
+        return;
+      }
+      // Pausa corta: los navegadores bloquean muchas descargas seguidas
+      await wait(1000);
+    }
+    show(total, `¡Listo! ${total} fotos descargadas`);
+    all.disabled = false;
+  });
 </script>
 
 <style>
@@ -132,6 +184,34 @@ if (Astro.request.method === 'POST') {
   }
   .error { margin: 0; font-size: 0.85rem; color: #8a3b3b; }
   /* Mosaico (GAL-07): fotos completas, sin recortar, en columnas de al menos 260 px */
+  /* Descargar todas (GAL-09): botón y barra de progreso salvia */
+  .all {
+    max-width: 320px;
+    margin: 1.2rem auto 0;
+    display: grid;
+    gap: 0.6rem;
+    text-align: center;
+  }
+  .download-all:disabled { opacity: 0.6; cursor: progress; }
+  .bar {
+    height: 3px;
+    background: rgb(0 0 0 / 0.08);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar span {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: var(--sage);
+    transition: width 0.4s ease;
+  }
+  .progress-text {
+    margin: 0.5rem 0 0;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    color: var(--ink-soft);
+  }
   .grid {
     columns: 260px;
     column-gap: 0.75rem;

@@ -52,6 +52,7 @@ Estado: aprobada (criterios y plan refinados con /story). Icono en la esquina de
 ### GAL-09 · Descargar todas las fotos
 Como cliente, quiero descargar todas las fotos con un solo botón, para tener la sesión completa sin ir foto por foto.
 Requiere: GAL-02
+Estado: aprobada (criterios y plan refinados con /story). Fotos sueltas (sin ZIP), una tras otra con pausa corta; botón arriba de la cuadrícula; barra de progreso salvia "Descargando N de M" y "¡Listo! N fotos descargadas".
 
 ### GAL-10 · Galería caducada
 Como cliente, quiero ver un mensaje de galería caducada cuando hayan pasado 30 días, para entender por qué ya no puedo ver mis fotos.
