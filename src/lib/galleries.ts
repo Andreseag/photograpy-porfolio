@@ -36,14 +36,15 @@ const LINK_SECONDS = 15 * 60;
 const EXPIRES_MS = 10 * 24 * 60 * 60 * 1000;
 const hasExpired = (createdAt: string) => Date.now() - new Date(createdAt).getTime() > EXPIRES_MS;
 
-export async function isGalleryExpired(db: SupabaseClient, galleryId: string) {
+// Fecha en que caduca la galería (null si no existe)
+export async function galleryExpiresAt(db: SupabaseClient, galleryId: string) {
   const { data, error } = await db
     .from("galleries")
     .select("created_at")
     .eq("id", galleryId)
     .maybeSingle();
   if (error) throw error;
-  return Boolean(data) && hasExpired(data!.created_at);
+  return data && new Date(new Date(data.created_at).getTime() + EXPIRES_MS);
 }
 
 // Galería de una sesión, si ya existe (no la crea)

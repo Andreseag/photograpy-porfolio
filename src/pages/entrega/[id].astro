@@ -2,7 +2,7 @@
 export const prerender = false;
 import Layout from '../../layouts/Layout.astro';
 import { supabaseAdmin } from '../../lib/supabase-admin';
-import { isGalleryExpired, openGallery } from '../../lib/galleries';
+import { galleryExpiresAt, openGallery } from '../../lib/galleries';
 import ChristmasCover from '../../components/ChristmasCover.astro';
 
 // Galería privada del cliente: pide el código y, si es correcto, muestra las fotos.
@@ -11,16 +11,37 @@ let error = '';
 let photos: { filename: string; url: string }[] | null = null;
 let code = '';
 // Un id mal formado hace fallar la consulta: se trata como galería no caducada (pedirá el código)
-const expired = await isGalleryExpired(supabaseAdmin, id).catch(() => false);
+const expiresAt = await galleryExpiresAt(supabaseAdmin, id).catch(() => null);
+const expired = expiresAt !== null && Date.now() > expiresAt.getTime();
 
-if (!expired && Astro.request.method === 'POST') {
-  const form = await Astro.request.formData();
-  // Los códigos solo tienen mayúsculas: "k7m4px" se acepta como "K7M4PX"
-  code = String(form.get('code') ?? '').trim().toUpperCase();
+// El código correcto se recuerda en este navegador, solo para esta galería y hasta que caduque (GAL-11)
+const cookieName = `galeria-${id}`;
+const typed = Astro.request.method === 'POST';
+
+if (!expired) {
+  if (typed) {
+    const form = await Astro.request.formData();
+    // Los códigos solo tienen mayúsculas: "k7m4px" se acepta como "K7M4PX"
+    code = String(form.get('code') ?? '').trim().toUpperCase();
+  } else {
+    code = Astro.cookies.get(cookieName)?.value ?? '';
+  }
   // Un id mal formado hace fallar la consulta: se trata igual que un código incorrecto
-  const opened = await openGallery(supabaseAdmin, id, code).catch(() => null);
-  if (opened) photos = opened.photos;
-  else error = 'El código no es válido. Revisa el mensaje que te envió Laura.';
+  const opened = code ? await openGallery(supabaseAdmin, id, code).catch(() => null) : null;
+  if (opened) {
+    photos = opened.photos;
+    if (typed && expiresAt) {
+      Astro.cookies.set(cookieName, code, {
+        path: `/entrega/${id}`,
+        expires: expiresAt,
+        httpOnly: true, // el JavaScript de la página no puede leerlo
+        sameSite: 'lax',
+        secure: import.meta.env.PROD,
+      });
+    }
+  } else if (typed) {
+    error = 'El código no es válido. Revisa el mensaje que te envió Laura.';
+  }
 }
 ---
 <Layout title="Tu galería | Laura Rodríguez Fotografía" description="Galería privada de tu sesión.">

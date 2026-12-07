@@ -62,6 +62,7 @@ Estado: aprobada (criterios y plan refinados con /story). 10 días desde la prim
 ### GAL-11 · Recordar el código
 Como cliente, quiero que mi navegador recuerde el código de mi galería, para no tener que escribirlo cada vez que entro.
 Requiere: GAL-02
+Estado: aprobada (criterios y plan refinados con /story). Se recuerda hasta que caduca la galería; sin botón de olvidar; no legible por el JavaScript de la página.
 
 ### GAL-12 · Editar galería compartida
 Como Laura, quiero añadir o quitar fotos de una galería ya compartida, para corregir la entrega sin tener que enviar una URL nueva.
