@@ -9,7 +9,7 @@ export const SITE = {
   tagline: "Momentos que perduran para siempre",
   description:
     "Capturo la esencia de cada familia, cada amor, cada nueva vida. Porque los momentos más preciados merecen ser inmortalizados con delicadeza y arte.",
-  url: "https://laurarodriguezfotografia.com",
+  url: "https://photograpy-porfolio.vercel.app",
   phone: "+57 300 000 0000",
   whatsapp: "573000000000",
   email: "hola@laurarodriguezfotografia.com",
