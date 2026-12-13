@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SITE } from "../data/site";
-import { downloadUrl, uploadUrl } from "./r2";
+import { deleteFile, downloadUrl, uploadUrl } from "./r2";
 
 // Código de acceso: 6 caracteres, mayúsculas y números sin los que se confunden (0/O, 1/I/L)
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -134,16 +134,34 @@ export async function photoDownload(db: SupabaseClient, galleryId: string, code:
   return { url: await downloadUrl(photo.r2_key, LINK_SECONDS, name) };
 }
 
+// Quita una foto de la galería de una sesión: primero el archivo y luego el registro,
+// así, si algo falla, la foto sigue en el panel y se puede volver a intentar.
+export async function deletePhoto(db: SupabaseClient, sessionId: string, photoId: string) {
+  const found = await db
+    .from("gallery_photos")
+    .select("r2_key, galleries!inner(session_id)")
+    .eq("id", photoId)
+    .eq("galleries.session_id", sessionId)
+    .single();
+  if (found.error) throw found.error;
+
+  await deleteFile(found.data.r2_key);
+
+  const { error } = await db.from("gallery_photos").delete().eq("id", photoId);
+  if (error) throw error;
+}
+
 // Fotos de la galería de una sesión, con un enlace temporal para mostrarlas
 export async function listPhotos(db: SupabaseClient, sessionId: string) {
   const { data, error } = await db
     .from("gallery_photos")
-    .select("filename, r2_key, galleries!inner(session_id)")
+    .select("id, filename, r2_key, galleries!inner(session_id)")
     .eq("galleries.session_id", sessionId)
     .order("created_at");
   if (error) throw error;
   return Promise.all(
     data.map(async (p) => ({
+      id: p.id as string,
       filename: p.filename as string,
       url: await downloadUrl(p.r2_key, LINK_SECONDS),
     })),

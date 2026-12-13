@@ -91,7 +91,10 @@ if (Astro.request.method === 'POST') {
     {photos.length > 0 ? (
       <ul class="photo-grid">
         {photos.map((p) => (
-          <li><img src={p.url} alt={p.filename} loading="lazy" /></li>
+          <li>
+            <img src={p.url} alt={p.filename} loading="lazy" />
+            <button type="button" data-delete={p.id} aria-label={`Eliminar ${p.filename}`} title="Eliminar foto">×</button>
+          </li>
         ))}
       </ul>
     ) : (
@@ -120,6 +123,20 @@ if (Astro.request.method === 'POST') {
     const text = root.querySelector('textarea')!.value;
     await navigator.clipboard.writeText(text);
     (e.target as HTMLButtonElement).textContent = 'Copiado ✓';
+  });
+
+  root.querySelectorAll<HTMLButtonElement>('[data-delete]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      if (!confirm('¿Eliminar esta foto? Esta acción no se puede deshacer.')) return;
+      button.disabled = true;
+      try {
+        await post({ action: 'delete', photoId: button.dataset.delete });
+        location.reload();
+      } catch {
+        button.disabled = false;
+        status.textContent = 'No se pudo eliminar la foto. Intenta de nuevo.';
+      }
+    });
   });
 
   // Solo existe en sesiones de Navidad
