@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { AwsClient } from "aws4fetch";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { supabaseAdmin as db } from "./supabase-admin";
-import { listPhotos, openGallery, registerPhoto, startUpload } from "./galleries";
+import { deletePhoto, listPhotos, openGallery, registerPhoto, startUpload } from "./galleries";
 
 const PHOTO = "public/images/retrato-naury-black.jpeg";
 const uploadedKeys: string[] = [];
@@ -108,6 +108,24 @@ describe.skipIf(!hasCreds)("Galerías (integración)", () => {
       expect.arrayContaining(["familia-1.jpeg", "familia-2.jpeg"]),
     );
     for (const p of opened!.photos) expect((await fetch(p.url)).ok).toBe(true);
+  });
+
+  it("al eliminar una foto desaparece solo esa, y también su archivo", async () => {
+    const { gallery, uploads } = await startUpload(db, sessionId, ["borrar.jpeg", "conservar.jpeg"]);
+    const body = await readFile(PHOTO);
+    for (const u of uploads) {
+      uploadedKeys.push(u.key);
+      expect((await fetch(u.uploadUrl, { method: "PUT", body })).ok).toBe(true);
+      await registerPhoto(db, gallery.id, u.key, u.filename);
+    }
+    const before = await listPhotos(db, sessionId);
+    const target = before.find((p) => p.filename === "borrar.jpeg")!;
+
+    await deletePhoto(db, sessionId, target.id);
+
+    const after = await listPhotos(db, sessionId);
+    expect(after.map((p) => p.id)).toEqual(before.filter((p) => p.id !== target.id).map((p) => p.id));
+    expect((await fetch(target.url)).status).toBe(404);
   });
 
   it("con un código incorrecto no se obtiene ninguna foto", async () => {

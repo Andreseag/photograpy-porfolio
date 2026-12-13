@@ -411,6 +411,27 @@ td a:hover {
   aspect-ratio: 1;
   object-fit: cover;
 }
+.photo-grid li {
+  position: relative;
+}
+.photo-grid button {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.photo-grid button:disabled {
+  opacity: 0.4;
+  cursor: wait;
+}
 
 /* Zona de eliminar */
 .danger-zone {
