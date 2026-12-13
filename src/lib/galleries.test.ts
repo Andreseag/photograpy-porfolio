@@ -15,7 +15,7 @@ const hasCreds = Boolean(env.SUPABASE_SERVICE_ROLE_KEY && env.R2_BUCKET);
 
 // Código: 6 caracteres, mayúsculas y números sin 0/O/1/I/L
 const CODE_RE = /^[A-HJKMNP-Z2-9]{6}$/;
-const URL_RE = /^https:\/\/laurarodriguezfotografia\.com\/entrega\/[0-9a-f-]{36}$/;
+const URL_RE = /^https:\/\/photograpy-porfolio\.vercel\.app\/entrega\/[0-9a-f-]{36}$/;
 
 describe.skipIf(!hasCreds)("Galerías (integración)", () => {
   let clientId = "";
