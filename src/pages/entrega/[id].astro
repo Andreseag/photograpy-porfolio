@@ -4,12 +4,14 @@ import Layout from '../../layouts/Layout.astro';
 import { supabaseAdmin } from '../../lib/supabase-admin';
 import { galleryExpiresAt, openGallery } from '../../lib/galleries';
 import ChristmasCover from '../../components/ChristmasCover.astro';
+import GalleryCover from '../../components/GalleryCover.astro';
 
 // Galería privada del cliente: pide el código y, si es correcto, muestra las fotos.
 const id = String(Astro.params.id);
 let error = '';
 let photos: { filename: string; url: string }[] | null = null;
 let code = '';
+let isNavidad = false;
 // Un id mal formado hace fallar la consulta: se trata como galería no caducada (pedirá el código)
 const expiresAt = await galleryExpiresAt(supabaseAdmin, id).catch(() => null);
 const expired = expiresAt !== null && Date.now() > expiresAt.getTime();
@@ -30,6 +32,7 @@ if (!expired) {
   const opened = code ? await openGallery(supabaseAdmin, id, code).catch(() => null) : null;
   if (opened) {
     photos = opened.photos;
+    isNavidad = opened.type === 'Navidad';
     if (typed && expiresAt) {
       Astro.cookies.set(cookieName, code, {
         path: `/entrega/${id}`,
@@ -45,7 +48,7 @@ if (!expired) {
 }
 ---
 <Layout title="Tu galería | Laura Rodríguez Fotografía" description="Galería privada de tu sesión.">
-  {photos && <ChristmasCover photos={photos} />}
+  {photos && (isNavidad ? <ChristmasCover photos={photos} /> : <GalleryCover photos={photos} />)}
   <main class="entrega">
     {expired ? (
       <section class="access">

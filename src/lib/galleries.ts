@@ -30,6 +30,13 @@ async function getOrCreateGallery(db: SupabaseClient, sessionId: string) {
   return created.data;
 }
 
+// Cada galería pertenece a una sola sesión: Supabase la devuelve como objeto
+const sessionType = (session: unknown) => (session as { type: string }).type;
+
+// "Niños" → "ninos", "Por definir" → "por-definir" (para el nombre de las descargas)
+const slug = (text: string) =>
+  text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, "-");
+
 const LINK_SECONDS = 15 * 60;
 
 // Las galerías caducan a los 10 días de subir la primera foto (cuando se crea la galería)
@@ -61,13 +68,6 @@ export async function getGallery(db: SupabaseClient, sessionId: string) {
 // Prepara la subida de fotos de una sesión: crea su galería la primera vez
 // y devuelve un enlace de subida directa a R2 por cada archivo.
 export async function startUpload(db: SupabaseClient, sessionId: string, filenames: string[]) {
-  // Por ahora solo las sesiones de Navidad tienen galería (GAL-03)
-  const session = await db.from("sessions").select("type").eq("id", sessionId).single();
-  if (session.error) throw session.error;
-  if (session.data.type !== "Navidad") {
-    throw new Error("Las galerías de entrega solo están disponibles para sesiones de Navidad");
-  }
-
   const g = await getOrCreateGallery(db, sessionId);
   const uploads = await Promise.all(
     filenames.map(async (filename) => {
@@ -99,7 +99,7 @@ export async function registerPhoto(
 export async function openGallery(db: SupabaseClient, galleryId: string, code: string) {
   const { data, error } = await db
     .from("galleries")
-    .select("code, gallery_photos(filename, r2_key, created_at)")
+    .select("code, sessions(type), gallery_photos(filename, r2_key, created_at)")
     .eq("id", galleryId)
     .maybeSingle();
   if (error) throw error;
@@ -112,7 +112,7 @@ export async function openGallery(db: SupabaseClient, galleryId: string, code: s
       url: await downloadUrl(p.r2_key, LINK_SECONDS),
     })),
   );
-  return { photos };
+  return { type: sessionType(data.sessions), photos };
 }
 
 // Enlace para guardar la foto n (1, 2… en orden de subida), solo si el código coincide.
@@ -120,7 +120,7 @@ export async function openGallery(db: SupabaseClient, galleryId: string, code: s
 export async function photoDownload(db: SupabaseClient, galleryId: string, code: string, n: number) {
   const { data, error } = await db
     .from("galleries")
-    .select("code, created_at, gallery_photos(r2_key, created_at)")
+    .select("code, created_at, sessions(type), gallery_photos(r2_key, created_at)")
     .eq("id", galleryId)
     .maybeSingle();
   if (error) throw error;
@@ -130,7 +130,7 @@ export async function photoDownload(db: SupabaseClient, galleryId: string, code:
   const photo = rows[n - 1];
   if (!photo) return null;
   const ext = photo.r2_key.split(".").pop();
-  const name = `laura-rodriguez-navidad-${String(n).padStart(2, "0")}.${ext}`;
+  const name = `laura-rodriguez-${slug(sessionType(data.sessions))}-${String(n).padStart(2, "0")}.${ext}`;
   return { url: await downloadUrl(photo.r2_key, LINK_SECONDS, name) };
 }
 
