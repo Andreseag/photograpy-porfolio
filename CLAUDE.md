@@ -118,8 +118,8 @@ Galería privada con las fotos terminadas de una sesión, para el cliente de Lau
 - Laura sube las fotos terminadas desde el admin, **en cualquier estado** de la sesión. Subirlas **no**
   cambia el estado de la sesión (Laura lo cambia a mano).
 - Laura envía al cliente una **URL**; para ver la galería el cliente necesita el **código** asociado.
-- La plantilla de la galería depende del **tipo de sesión**. Por ahora solo existe la de **Navidad**
-  (nuevo tipo de sesión); los demás tipos **no tienen galería** todavía.
+- La plantilla de la galería depende del **tipo de sesión**: **Navidad** tiene la suya y todos los
+  demás tipos usan la **genérica** (`GalleryCover.astro`).
 - El cliente puede descargar **cada foto** y también **todas** con un botón.
 - Las galerías **caducan a los 10 días** desde que Laura sube la primera foto (todas igual); después se muestra
   un mensaje de galería caducada y las fotos se borran.

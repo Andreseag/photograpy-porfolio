@@ -1,0 +1,64 @@
+---
+// Portada genérica de la galería de entrega, para las sesiones que no son de Navidad
+interface Props {
+  photos: { filename: string; url: string }[];
+}
+const { photos } = Astro.props;
+const [main] = photos;
+---
+<section class="cover">
+  <p class="brand">Laura Rodríguez Fotografía</p>
+  {main && <img src={main.url} alt={main.filename} />}
+  <h1>Tus <em>fotos</em></h1>
+  <p class="thanks">Gracias por confiar en Laura Rodríguez Fotografía</p>
+  <a class="cta" href="#galeria">Mira tu galería aquí</a>
+</section>
+
+<style>
+  .cover {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.6rem, 2svh, 1.4rem);
+    padding: 4svh 1.5rem;
+    background: var(--sage-pale);
+    color: var(--ink);
+    text-align: center;
+  }
+  .brand {
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--sage-ink);
+  }
+  /* La foto completa, sin recortar, enmarcada en blanco */
+  img {
+    max-width: min(100%, 560px);
+    max-height: 55svh;
+    padding: 0.6rem;
+    background: #fff;
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.12);
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: clamp(2.2rem, 7svh, 3.6rem);
+    line-height: 1.1;
+  }
+  .thanks {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    color: var(--ink-soft);
+  }
+  .cta {
+    padding: 0.9em 2em;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: #fff;
+    background: var(--sage-ink);
+  }
+</style>

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { AwsClient } from "aws4fetch";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { supabaseAdmin as db } from "./supabase-admin";
-import { deletePhoto, listPhotos, openGallery, registerPhoto, startUpload } from "./galleries";
+import { deletePhoto, listPhotos, openGallery, photoDownload, registerPhoto, startUpload } from "./galleries";
 
 const PHOTO = "public/images/retrato-naury-black.jpeg";
 const uploadedKeys: string[] = [];
@@ -135,12 +135,12 @@ describe.skipIf(!hasCreds)("Galerías (integración)", () => {
     expect(await openGallery(db, gallery.id, wrong)).toBeNull();
   });
 
-  it("no se pueden subir fotos a una sesión que no es de Navidad, y no se le crea galería", async () => {
+  it("una sesión que no es de Navidad también tiene galería, y sus descargas llevan su tipo", async () => {
     const s = await db
       .from("sessions")
       .insert({
         client_id: clientId,
-        type: "Familia",
+        type: "Niños",
         starts_at: new Date().toISOString(),
         status: "realizada",
         notes: "TEST",
@@ -149,12 +149,17 @@ describe.skipIf(!hasCreds)("Galerías (integración)", () => {
       .single();
     if (s.error) throw s.error;
 
-    await expect(startUpload(db, s.data.id, ["foto.jpeg"])).rejects.toThrow();
+    const { gallery, uploads } = await startUpload(db, s.data.id, ["foto.jpeg"]);
+    const [upload] = uploads;
+    uploadedKeys.push(upload.key);
+    expect((await fetch(upload.uploadUrl, { method: "PUT", body: await readFile(PHOTO) })).ok).toBe(true);
+    await registerPhoto(db, gallery.id, upload.key, "foto.jpeg");
 
-    const { count } = await db
-      .from("galleries")
-      .select("id", { count: "exact", head: true })
-      .eq("session_id", s.data.id);
-    expect(count).toBe(0);
+    expect((await openGallery(db, gallery.id, gallery.code))!.type).toBe("Niños");
+    const link = await photoDownload(db, gallery.id, gallery.code, 1);
+    const file = await fetch(link!.url);
+    expect(file.headers.get("content-disposition")).toBe(
+      'attachment; filename="laura-rodriguez-ninos-01.jpeg"',
+    );
   });
 });
