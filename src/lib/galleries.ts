@@ -151,6 +151,33 @@ export async function deletePhoto(db: SupabaseClient, sessionId: string, photoId
   if (error) throw error;
 }
 
+// Borra las fotos (archivo en R2 y registro) de las galerías caducadas (GAL-15).
+// La galería misma se conserva: así su URL sigue mostrando el mensaje de caducada.
+// Si una foto falla se sigue con las demás; la siguiente ejecución la vuelve a intentar.
+export async function purgeExpired(db: SupabaseClient) {
+  const limit = new Date(Date.now() - EXPIRES_MS).toISOString();
+  const { data, error } = await db
+    .from("galleries")
+    .select("gallery_photos(id, r2_key)")
+    .lt("created_at", limit);
+  if (error) throw error;
+
+  let deleted = 0;
+  let failed = 0;
+  for (const photo of data.flatMap((g) => g.gallery_photos)) {
+    try {
+      await deleteFile(photo.r2_key);
+      const { error } = await db.from("gallery_photos").delete().eq("id", photo.id);
+      if (error) throw error;
+      deleted++;
+    } catch (err) {
+      console.error("No se pudo borrar una foto caducada:", err);
+      failed++;
+    }
+  }
+  return { deleted, failed };
+}
+
 // Fotos de la galería de una sesión, con un enlace temporal para mostrarlas
 export async function listPhotos(db: SupabaseClient, sessionId: string) {
   const { data, error } = await db

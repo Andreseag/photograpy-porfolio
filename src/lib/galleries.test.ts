@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { AwsClient } from "aws4fetch";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { supabaseAdmin as db } from "./supabase-admin";
-import { deletePhoto, listPhotos, openGallery, photoDownload, registerPhoto, startUpload } from "./galleries";
+import { deletePhoto, listPhotos, purgeExpired, openGallery, photoDownload, registerPhoto, startUpload } from "./galleries";
 
 const PHOTO = "public/images/retrato-naury-black.jpeg";
 const uploadedKeys: string[] = [];
@@ -126,6 +126,42 @@ describe.skipIf(!hasCreds)("Galerías (integración)", () => {
     const after = await listPhotos(db, sessionId);
     expect(after.map((p) => p.id)).toEqual(before.filter((p) => p.id !== target.id).map((p) => p.id));
     expect((await fetch(target.url)).status).toBe(404);
+  });
+
+  it("borra las fotos de las galerías caducadas (archivo y registro) y deja intactas las vigentes", async () => {
+    const body = await readFile(PHOTO);
+    const DAY = 24 * 60 * 60 * 1000;
+    async function galleryWithPhoto(daysAgo: number) {
+      const s = await db
+        .from("sessions")
+        .insert({ client_id: clientId, type: "Familia", starts_at: new Date().toISOString(), status: "entregada", notes: "TEST" })
+        .select("id")
+        .single();
+      if (s.error) throw s.error;
+      const { gallery, uploads } = await startUpload(db, s.data.id, ["vieja.jpeg"]);
+      uploadedKeys.push(uploads[0].key);
+      expect((await fetch(uploads[0].uploadUrl, { method: "PUT", body })).ok).toBe(true);
+      await registerPhoto(db, gallery.id, uploads[0].key, "vieja.jpeg");
+      const up = await db
+        .from("galleries")
+        .update({ created_at: new Date(Date.now() - daysAgo * DAY).toISOString() })
+        .eq("id", gallery.id);
+      if (up.error) throw up.error;
+      return { sessionId: s.data.id, galleryId: gallery.id };
+    }
+    const old = await galleryWithPhoto(11);
+    const fresh = await galleryWithPhoto(9);
+    const oldPhoto = (await listPhotos(db, old.sessionId))[0];
+
+    const result = await purgeExpired(db);
+
+    expect(result.deleted).toBeGreaterThanOrEqual(1);
+    expect(await listPhotos(db, old.sessionId)).toHaveLength(0);
+    expect((await fetch(oldPhoto.url)).status).toBe(404);
+    expect(await listPhotos(db, fresh.sessionId)).toHaveLength(1);
+    // La galería caducada se conserva, para seguir mostrando el mensaje de caducada
+    const kept = await db.from("galleries").select("id").eq("id", old.galleryId).maybeSingle();
+    expect(kept.data).not.toBeNull();
   });
 
   it("con un código incorrecto no se obtiene ninguna foto", async () => {

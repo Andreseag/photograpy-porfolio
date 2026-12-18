@@ -156,6 +156,7 @@ Stack (GAL-01): el del proyecto (Astro + Supabase + Vercel) + **Cloudflare R2** 
 | `SUPABASE_SERVICE_ROLE_KEY` | Solo servidor (webhook). Nunca exponer al cliente |
 | `CAL_WEBHOOK_SECRET` | Firma del webhook de Cal.com |
 | `PUBLIC_SHEETS_ENDPOINT` | Endpoint de Google Sheets para la encuesta navideña |
+| `CRON_SECRET` | Protege `/api/cron/borrar-caducadas`; Vercel lo manda solo al cron diario (`vercel.json`) que borra las fotos de galerías caducadas (GAL-15). Solo servidor |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 (fotos de las galerías). Solo servidor |
 
 ---
